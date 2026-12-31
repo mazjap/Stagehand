@@ -78,7 +78,7 @@ struct ExportCommand: ToolCommand {
         return CommandResult(
             "Exported \(urls.count) images to \(Paths.url(folder).plainPath).",
             data: ["folder": .string(Paths.url(folder).plainPath), "files": .array(items.map { .string($0.relativePath) })],
-            warnings: problems
+            warnings: problems + session.placeholderWarnings(Set(items.map(\.slideID)).compactMap { session.project.slides[$0] }.sorted { $0.title < $1.title })
         )
     }
 }

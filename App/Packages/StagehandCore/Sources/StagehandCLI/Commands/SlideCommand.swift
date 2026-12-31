@@ -180,7 +180,9 @@ struct SlideCommand: ParsableCommand {
                     contents.project.slides[added.id] = slide
                 }
                 
-                return SlideCommand.result("Added \(session.project.slides[added.id]?.title ?? added.title).", added.id, in: session)
+                var result = SlideCommand.result("Added \(session.project.slides[added.id]?.title ?? added.title).", added.id, in: session)
+                result.warnings += session.placeholderWarnings([session.project.slides[added.id] ?? added])
+                return result
             }
         }
     }

@@ -33,6 +33,8 @@ Commands use the only project in the current folder. Elsewhere, pass `-p <path>`
 
 Check each device and each language, not just the first: text is longer in German, and layouts are per device.
 
+4. Read the warnings. A new slide starts with its template's sample text, so `slide add` without `--secondary` leaves “A line about what this screen shows” on it until you set it.
+
 ## Working well
 
 - Add `--json` to any command. You get `{schemaVersion, ok, data, warnings, error}` on standard output. Read `warnings`.

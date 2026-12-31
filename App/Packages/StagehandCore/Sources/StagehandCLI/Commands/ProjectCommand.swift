@@ -267,7 +267,7 @@ struct ProjectCommand: ParsableCommand {
                 "valid": .bool(failing.isEmpty),
                 "issues": .array(issues.map { ["severity": .string($0.severity.label), "message": .string($0.message)] }),
             ]
-            return CommandResult(text, data: data, status: failing.isEmpty ? .success : .invalid)
+            return CommandResult(text, data: data, warnings: session.placeholderWarnings(session.project.slides(in: session.project.mainLineup)), status: failing.isEmpty ? .success : .invalid)
         }
     }
 }

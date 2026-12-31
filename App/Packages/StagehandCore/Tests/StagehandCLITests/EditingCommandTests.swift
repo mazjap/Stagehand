@@ -335,4 +335,19 @@ struct EditingCommandTests {
         await harness.edit("strings", "import", "/work/m.xcstrings")
         #expect(try slides()[0].primary.base["en-US"] == "Howdy")
     }
+    
+    /// Regression test: a slide added without its second line kept the template's sample text, and nothing said so
+    /// before it was exported.
+    @Test func sampleTextLeftOnASlideWarns() async throws {
+        let harness = CommandHarness()
+        await harness.makeProject("iphone")
+        let added = await harness.run("slide", "add", "--title", "Land", "--primary", "Read the land", "-p", harness.path)
+        #expect(added.errors.contains("Land's secondary text is still the template's sample text"))
+        #expect(!added.errors.contains("primary"))
+        #expect(await harness.run("project", "validate", "-p", harness.path).errors.contains("sample text"))
+        
+        let blank = await harness.run("slide", "text", "1", "--secondary", "", "-p", harness.path)
+        #expect(blank.status == .success, "\(blank.errors)")
+        #expect(await !harness.run("project", "validate", "-p", harness.path).errors.contains("sample text"))
+    }
 }

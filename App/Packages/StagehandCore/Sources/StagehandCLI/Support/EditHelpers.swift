@@ -201,6 +201,24 @@ extension ProjectSession {
     }
 }
 
+extension ProjectSession {
+    /// Warns about text that's still its template's sample text, which nobody means to publish. In the app it's plain to
+    /// see, but a script only sees that the slide has text.
+    func placeholderWarnings(_ slides: [Slide]) -> [String] {
+        slides.flatMap { slide in
+            TextRole.allCases.compactMap { role in
+                let isPlaceholder = project.devices.contains { device in
+                    let text = (role == .primary ? slide.primary : slide.secondary)[device][project.sourceLocale]
+                    let sample = project.style.resolvedTemplate(slide.template[device], for: device)?.template.placeholder.text(role)
+                    return text?.isEmpty == false && text == sample
+                }
+                
+                return isPlaceholder ? "\(slide.title)'s \(role.rawValue) text is still the template's sample text. Set it with `stagehand slide text`, or make it \"\" for none." : nil
+            }
+        }
+    }
+}
+
 /// Deleting asks a person, or needs `--yes`.
 struct ConfirmOptions: ParsableArguments {
     @Flag(name: .shortAndLong, help: "Don't ask before deleting.")
