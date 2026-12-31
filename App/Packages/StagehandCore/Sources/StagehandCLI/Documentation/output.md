@@ -29,6 +29,8 @@ With `--json`, a command prints one JSON object to standard output, whether it w
 
 New keys can appear at any time. Removing or renaming one changes `schemaVersion`.
 
+`capture run --json` also reports its progress, on standard error, as one object per line. Each has an `event`: `building`, `preparing`, `capturing`, `saved` (with how many `captures`), `failed`, and with `--verbose`, `log`.
+
 ## Exit statuses
 
 | Status | `error.code` | What to do |

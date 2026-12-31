@@ -2,7 +2,6 @@
 import Dependencies
 import Foundation
 import Observation
-import OSLog
 import StagehandModel
 
 /// Runs captures for a project and shows their progress on its cells.
@@ -74,8 +73,7 @@ public final class CaptureRunCoordinator {
         }
         
         let link = project.project.appLink
-        let platform = RunPlan.Platform(target.deviceClass).rawValue
-        let testTarget = link?.platformTestTargets?[platform].flatMap { $0.isEmpty ? nil : $0 } ?? link?.testTarget ?? ""
+        let testTarget = link?.testTarget(for: RunPlan.Platform(target.deviceClass)) ?? ""
         let only = project.document.captures.records[address]?.testIdentifier.map { identifier in
             // `-only-testing:` takes Target/Class/method, without the parentheses Swift Testing adds.
             let trimmed = identifier.hasSuffix("()") ? String(identifier.dropLast(2)) : identifier
@@ -100,7 +98,7 @@ public final class CaptureRunCoordinator {
             return
         }
         
-        let context = RunContext(link: link, runID: ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-"))
+        let context = RunContext(link: link, runID: RunContext.newRunID())
         
         for pass in plan.passes {
             for address in addresses(for: pass) {
@@ -182,18 +180,18 @@ public final class CaptureRunCoordinator {
                 statuses[address] = .capturing
             }
         case let .passFinished(pass, captures, failures, bundle):
-            importCaptures(captures, pass: pass)
+            importCaptures(captures)
             var captured = Set<CaptureAddress>()
             
             for capture in captures {
-                if let address = Self.address(for: capture.shot, locale: capture.locale) {
+                if let address = RunImporter.address(for: capture) {
                     captured.insert(address)
                     statuses[address] = .captured
                     resultBundles[address] = bundle
                 }
             }
             
-            let message = failures.flatMap(\.messages).first ?? "No capture came back for this cell."
+            let message = RunImporter.failureMessage(failures)
             
             for address in addresses(for: pass) where !captured.contains(address) {
                 statuses[address] = .failed(message)
@@ -208,39 +206,17 @@ public final class CaptureRunCoordinator {
         }
     }
     
-    private func importCaptures(_ captures: [RunnerCapture], pass: RunPlan.Pass) {
+    private func importCaptures(_ captures: [RunnerCapture]) {
         guard !captures.isEmpty else {
             return
         }
         
         project.edit("Run Captures") { contents in
-            for capture in captures {
-                guard let address = Self.address(for: capture.shot, locale: capture.locale) else {
-                    Logger.runner.warning("Skipping \(capture.shot.name, privacy: .public): its size isn't in devices.json")
-                    continue
-                }
-                
-                contents.captures.records[address] = CaptureRecord(
-                    address: address,
-                    pixelWidth: capture.shot.pixelWidth,
-                    pixelHeight: capture.shot.pixelHeight,
-                    targetID: capture.shot.targetID,
-                    source: .runner,
-                    importedAt: capture.shot.capturedAt,
-                    shot: capture.shot,
-                    revision: (contents.captures.records[address]?.revision ?? 0) + 1,
-                    testIdentifier: capture.testIdentifier
-                )
-                contents.captureFiles[address] = capture.png
-            }
+            RunImporter.add(captures, to: &contents)
         }
     }
     
     // MARK: - Helpers
-    
-    private static func address(for shot: Shot, locale: LocaleID) -> CaptureAddress? {
-        shot.deviceClass.map { CaptureAddress(key: shot.name, deviceClass: $0, locale: locale) }
-    }
     
     private func address(for cell: CellID, locale: LocaleID) -> CaptureAddress? {
         guard let slide = project.project.slides[cell.slideID], let target = DeviceTable.standard.target(id: cell.targetID) else {
@@ -250,14 +226,8 @@ public final class CaptureRunCoordinator {
         return CaptureAddress(key: slide.captureKey[target.deviceClass], deviceClass: target.deviceClass, locale: locale)
     }
     
-    /// The cells a pass fills: each slide's capture key for the pass's class, in its locale.
     private func addresses(for pass: RunPlan.Pass) -> [CaptureAddress] {
-        let project = project.project
-        let slides = project.devices.contains(pass.deviceClass) ? project.sets.flatMap { project.slides(in: $0, on: pass.deviceClass) } : []
-        var seen = Set<CaptureAddress>()
-        
-        return slides.map { CaptureAddress(key: $0.captureKey[pass.deviceClass], deviceClass: pass.deviceClass, locale: pass.locale) }
-            .filter { seen.insert($0).inserted }
+        RunImporter.addresses(for: pass, in: project.project)
     }
 }
 #endif

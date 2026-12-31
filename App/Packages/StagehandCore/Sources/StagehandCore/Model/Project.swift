@@ -529,6 +529,16 @@ public struct AppLink: Codable, Hashable, Sendable {
     
     // MARK: - Computed Properties
     
+    /// The Xcode project, wherever it has moved since it was linked.
+    public var resolvedProjectURL: URL {
+        #if os(macOS)
+        var isStale = false
+        return (try? URL(resolvingBookmarkData: project, options: [.withoutUI], bookmarkDataIsStale: &isStale)) ?? URL(filePath: projectPath)
+        #else
+        return URL(filePath: projectPath)
+        #endif
+    }
+    
     /// Whether the link is to a workspace rather than a project.
     public var isWorkspace: Bool {
         projectPath.hasSuffix(".xcworkspace")

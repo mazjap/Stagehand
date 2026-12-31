@@ -8,8 +8,8 @@ import StagehandModel
 struct CaptureCommand: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "capture",
-        abstract: "Bring in the raw screenshots slides show.",
-        subcommands: [List.self, Import.self, Remove.self, UndoQuirk.self]
+        abstract: "Bring in the raw screenshots slides show: import them, or run an app's screenshot tests.",
+        subcommands: [List.self, Import.self, Remove.self, UndoQuirk.self, Schemes.self, Simulators.self, Link.self, Run.self]
     )
     
     struct List: ToolCommand {

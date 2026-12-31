@@ -222,7 +222,7 @@ PLAN.md's Launching and new projects, Templates, Devices, and Bezels from Apple 
 
 ## 10. Linking an app
 
-- [ ] **10.1 Pick a scheme, and let it decide the test target:** the link sheet asks for a scheme and a test target, which look like the same choice, and a full run ignores the test target (only Recapture uses it). TrekPoint was linked to the `TrekPoint` scheme with `TrekPointScreenshots` as its target, so a run ran the app's unit and UI tests instead of its screenshots. Read the chosen scheme's test targets (its test action, or its test plan), fill in the test target from them, and only ask when there's more than one. Full runs pass `-only-testing:<test target>`, and a saved link whose scheme doesn't include its target gets a clear warning rather than running the wrong tests. Update `README.md` and `skills/stagehand/SKILL.md`.
+- [x] **10.1 Pick a scheme, and let it decide the test target:** the link sheet asks for a scheme and a test target, which look like the same choice, and a full run ignores the test target (only Recapture uses it). TrekPoint was linked to the `TrekPoint` scheme with `TrekPointScreenshots` as its target, so a run ran the app's unit and UI tests instead of its screenshots. Read the chosen scheme's test targets (its test action, or its test plan), fill in the test target from them, and only ask when there's more than one. Full runs pass `-only-testing:<test target>`, and a saved link whose scheme doesn't include its target gets a clear warning rather than running the wrong tests. Update `README.md` and `skills/stagehand/SKILL.md`.
   - Also fixes picking the `.xctestrun`: derived data is shared per project, and the runner takes the name that sorts last, so after switching from `TrekPoint` to `TrekPointScreenshots` it would still pick the old `TrekPoint_…` file. Pick the current scheme's file instead.
   - Done when tests show a scheme with one test target needs no choice, a scheme with several asks, a full run's command line has `-only-testing:`, a mismatched link warns, and a scheme change uses the new scheme's `.xctestrun` with the old one still on disk.
 
@@ -252,7 +252,7 @@ Everything the app does, for agents and scripts, in the app's own executable. Up
 - [x] **13.2 Foundation:** sessions, safe saving, name lookup, JSON output, exit codes, and `project`, `render`, `export`, `docs` and `doctor`.
 - [x] **13.3 Editing:** devices, sizes, locales, slides, pages, templates, styles, strings, and `batch`.
 - [x] **13.4 Live editing:** edits to a project open in the app go through the app, as one undo step each.
-- [ ] **13.5 Library and captures:** template sets, bezels, linking (after 10.1) and capture runs.
+- [x] **13.5 Library and captures:** template sets, bezels, linking (after 10.1) and capture runs.
 - [ ] **13.6 Upload plan, Install Command Line Tool…, and the final documentation pass.**
 
 ## Every September

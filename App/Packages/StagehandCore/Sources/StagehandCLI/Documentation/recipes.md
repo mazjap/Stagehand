@@ -87,6 +87,42 @@ stagehand batch edits.txt
 
 If any line fails, nothing is saved, and the error says which line it was.
 
+## Take the screenshots from the app's tests
+
+Link the app once. `schemes` shows which scheme runs the screenshot tests, and `simulators` which device types there are; pick ones whose screenshots are the size you export:
+
+```sh
+stagehand capture schemes ~/Developer/MyApp
+stagehand capture simulators --device iphone
+stagehand capture link --xcode ~/Developer/MyApp --scheme MyAppScreenshots --simulator "iphone=iPhone 17 Pro Max" --simulator "ipad=iPad Pro 13-inch (M5)"
+```
+
+Then run them. It builds the app and takes minutes, so try one device first:
+
+```sh
+stagehand capture run --device iphone
+stagehand capture run
+```
+
+Each capture is stored under the name its test gives it. Match it to a slide with `slide capture-key`. To retake one slide's:
+
+```sh
+stagehand capture run --slide "Read the Land"
+```
+
+## Add bezels
+
+```sh
+stagehand bezel list
+stagehand bezel available --device iphone
+```
+
+`stagehand bezel install "iPhone 17"` downloads a set. A person has to run it, in a terminal, since they have to read and agree to Apple's license. A PNG of your own needs no license step:
+
+```sh
+stagehand bezel import Frame.png --device iphone --model "My Frame"
+```
+
 ## Show a different screenshot on one device
 
 ```sh

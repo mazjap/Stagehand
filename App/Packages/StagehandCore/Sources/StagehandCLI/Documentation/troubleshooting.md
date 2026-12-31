@@ -35,6 +35,15 @@ Then import one, or point the slide at another key with `slide capture-key`.
 
 Its size isn't one of the device sizes in `stagehand target list`. Use the full-size screenshot, with no scaling or cropping.
 
+## A capture run fails
+
+- **"The … scheme doesn't test …":** the link's scheme doesn't include the screenshot tests. `stagehand capture schemes <project>` shows which one does; change it with `stagehand capture link --scheme`.
+- **"The screenshot tests didn't build":** the message starts with the build's errors. A package macro that "must be enabled before it can be used" has to be trusted by a person, by building the app once in Xcode.
+- **"No capture came back for this cell":** the test failed, or its capture has another name. The message has the test's failure when there was one, and `capture list` shows the names that did come back.
+- **"… has no simulator":** choose one with `stagehand capture link --simulator`.
+
+Run one capture run at a time: two at once can crash the simulators.
+
 ## Text is in the wrong font
 
 Drawing never fails for a missing font; it uses another. Set it again with `stagehand style text --font`, which checks that the font exists.

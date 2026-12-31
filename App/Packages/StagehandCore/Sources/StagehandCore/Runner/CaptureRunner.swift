@@ -10,6 +10,7 @@ public enum CaptureRunError: Error, Equatable, LocalizedError {
     case noAppLink
     case unresolvableProject(String)
     case noSimulator(DeviceClass)
+    case schemeMissesTarget(scheme: String, target: String, schemeTargets: [String])
     case buildFailed(String)
     case noTestRun(String)
     case simulatorFailed(String, reason: String)
@@ -22,6 +23,10 @@ public enum CaptureRunError: Error, Equatable, LocalizedError {
         case .noAppLink: "The project isn't linked to an app's Xcode project yet."
         case let .unresolvableProject(path): "The linked Xcode project at \(path) couldn't be found."
         case let .noSimulator(device): "The app link has no simulator for \(device.displayName)."
+        case let .schemeMissesTarget(scheme, target, []):
+            "The \(scheme) scheme doesn't run any tests, so it can't run \(target). Choose the scheme whose test action includes it."
+        case let .schemeMissesTarget(scheme, target, schemeTargets):
+            "The \(scheme) scheme doesn't test \(target). It tests \(schemeTargets.joined(separator: ", ")). Choose the scheme whose test action includes \(target), or another test target."
         case let .buildFailed(output): "The screenshot tests didn't build.\n\(output)"
         case let .noTestRun(folder): "Building didn't produce an .xctestrun in \(folder)."
         case let .simulatorFailed(name, reason): "\(name) couldn't be prepared: \(reason)"
@@ -55,6 +60,9 @@ public struct RunContext: Hashable, Sendable {
     /// Schemes for platforms whose screenshot tests have their own, by platform.
     public var platformSchemes: [RunPlan.Platform: String]
     
+    /// Test targets for platforms whose screenshot tests have their own, by platform.
+    public var platformTestTargets: [RunPlan.Platform: String]
+    
     /// Stagehand's caches, which hold derived data and result bundles.
     public var cachesFolder: URL
     
@@ -65,11 +73,13 @@ public struct RunContext: Hashable, Sendable {
         overridesStatusBar: Bool,
         runID: String,
         cachesFolder: URL,
-        platformSchemes: [RunPlan.Platform: String] = [:]
+        platformSchemes: [RunPlan.Platform: String] = [:],
+        platformTestTargets: [RunPlan.Platform: String] = [:]
     ) {
         self.projectURL = projectURL
         self.scheme = scheme
         self.platformSchemes = platformSchemes
+        self.platformTestTargets = platformTestTargets
         self.testTarget = testTarget
         self.overridesStatusBar = overridesStatusBar
         self.runID = runID
@@ -78,22 +88,28 @@ public struct RunContext: Hashable, Sendable {
     
     /// A link's run context, resolving its project bookmark.
     public init(link: AppLink, runID: String, cachesFolder: URL = RunContext.defaultCachesFolder) {
-        var stale = false
-        let url = (try? URL(resolvingBookmarkData: link.project, options: [.withoutUI], bookmarkDataIsStale: &stale)) ?? URL(filePath: link.projectPath)
-        var schemes: [RunPlan.Platform: String] = [:]
-        
-        for (platform, scheme) in link.platformSchemes ?? [:] {
-            if let platform = RunPlan.Platform(rawValue: platform), !scheme.isEmpty {
-                schemes[platform] = scheme
-            }
+        func byPlatform(_ values: [String: String]?) -> [RunPlan.Platform: String] {
+            Dictionary(uniqueKeysWithValues: (values ?? [:]).compactMap { platform, value in
+                RunPlan.Platform(rawValue: platform).flatMap { value.isEmpty ? nil : ($0, value) }
+            })
         }
         
-        self.init(projectURL: url, scheme: link.scheme, testTarget: link.testTarget, overridesStatusBar: link.overridesStatusBar, runID: runID, cachesFolder: cachesFolder, platformSchemes: schemes)
+        self.init(projectURL: link.resolvedProjectURL, scheme: link.scheme, testTarget: link.testTarget, overridesStatusBar: link.overridesStatusBar, runID: runID, cachesFolder: cachesFolder, platformSchemes: byPlatform(link.platformSchemes), platformTestTargets: byPlatform(link.platformTestTargets))
     }
     
     /// The scheme that builds a platform's screenshot tests.
     public func scheme(for platform: RunPlan.Platform) -> String {
         platformSchemes[platform] ?? scheme
+    }
+    
+    /// The test target with a platform's screenshots.
+    public func testTarget(for platform: RunPlan.Platform) -> String {
+        platformTestTargets[platform] ?? testTarget
+    }
+    
+    /// A run's ID, from when it starts.
+    public static func newRunID() -> String {
+        ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
     }
     
     public static var defaultCachesFolder: URL {
@@ -107,7 +123,7 @@ public struct RunContext: Hashable, Sendable {
         return cachesFolder.appending(path: "DerivedData/\(projectURL.deletingPathExtension().lastPathComponent)-\(digest)", directoryHint: .isDirectory)
     }
     
-    func resultsFolder() -> URL {
+    public func resultsFolder() -> URL {
         cachesFolder.appending(path: "Results/\(runID)", directoryHint: .isDirectory)
     }
 }
@@ -171,9 +187,31 @@ public final class CaptureRunner: Sendable {
         return try XcodebuildList.parse(output.stdout)
     }
     
+    /// What a scheme tests, or `nil` when its file doesn't say.
+    public func tests(scheme: String, projectURL: URL) -> SchemeReader.Tests? {
+        SchemeReader(fileManager: fileManager).tests(scheme: scheme, in: projectURL)
+    }
+    
+    /// Refuses a link whose scheme doesn't include its test target, which would build and then test nothing.
+    public func checkLink(_ context: RunContext, platforms: [RunPlan.Platform]) throws {
+        for platform in platforms {
+            let target = context.testTarget(for: platform)
+            let scheme = context.scheme(for: platform)
+            
+            if !target.isEmpty, let tests = tests(scheme: scheme, projectURL: context.projectURL), !tests.targets.contains(target) {
+                throw CaptureRunError.schemeMissesTarget(scheme: scheme, target: target, schemeTargets: tests.targets)
+            }
+        }
+    }
+    
     /// Device types and runtimes, for choosing each class's simulator.
     public func simulatorOptions(developerDir: String? = nil) async throws -> SimctlList {
         let output = try await processRunner.run(.xcrun(["simctl", "list", "-j", "devicetypes", "runtimes"], developerDir: developerDir))
+        
+        guard output.succeeded else {
+            throw CaptureRunError.simulatorFailed("The list of simulators", reason: output.combined)
+        }
+        
         return try SimctlList.parse(output.stdout)
     }
     
@@ -186,6 +224,7 @@ public final class CaptureRunner: Sendable {
         events: @escaping @Sendable (RunEvent) -> Void,
         prompt: @escaping @Sendable (RunPrompt) async -> Bool
     ) async throws {
+        try checkLink(context, platforms: plan.builds.map(\.platform))
         var testRuns: [RunPlan.BuildKey: URL] = [:]
         
         for build in plan.builds {
@@ -238,11 +277,32 @@ public final class CaptureRunner: Sendable {
         let runs = (try? fileManager.contentsOfDirectory(at: products)) ?? []
         
         // An .xctestrun belongs to the Xcode that built it, so each developer directory has its own derived data.
-        guard let testRun = runs.filter({ $0.pathExtension == "xctestrun" && $0.lastPathComponent.contains(build.platform.sdkName) }).sorted(by: { $0.lastPathComponent > $1.lastPathComponent }).first else {
+        let scheme = context.scheme(for: build.platform)
+        let testPlan = tests(scheme: scheme, projectURL: context.projectURL)?.testPlan
+        
+        guard let testRun = Self.testRun(in: runs, scheme: scheme, testPlan: testPlan, platform: build.platform) else {
             throw CaptureRunError.noTestRun(products.path(percentEncoded: false))
         }
         
         return testRun
+    }
+    
+    /// The `.xctestrun` a scheme's build made: `<scheme>_<sdk>…`, or `<scheme>_<test plan>_<sdk>…`.
+    ///
+    /// The derived data is the project's, so files from schemes it was linked to before can still be there.
+    static func testRun(in files: [URL], scheme: String, testPlan: String?, platform: RunPlan.Platform) -> URL? {
+        let runs = files.filter { $0.pathExtension == "xctestrun" && $0.lastPathComponent.contains("_" + platform.sdkName) }
+            .sorted { $0.lastPathComponent > $1.lastPathComponent }
+        let prefixes = [testPlan.map { "\(scheme)_\($0)_\(platform.sdkName)" }, "\(scheme)_\(platform.sdkName)", "\(scheme)_"].compactMap(\.self)
+        
+        for prefix in prefixes {
+            if let match = runs.first(where: { $0.lastPathComponent.hasPrefix(prefix) }) {
+                return match
+            }
+        }
+        
+        // Named some other way, but there's only one it can be.
+        return runs.count == 1 ? runs[0] : nil
     }
     
     private func run(

@@ -41,11 +41,12 @@ Check each device and each language, not just the first: text is longer in Germa
 - `--dry-run` shows what an edit would change.
 - For more than a few edits, use `stagehand batch`: it's one save, and nothing is saved if any line fails.
 - The project can be open in the app. Your changes show up there right away, each command as one undo step, and you see the user's unsaved changes. Exit status 5 means they were changing it at the same time: run the command again.
+- `stagehand capture run` runs the linked app's screenshot tests and takes minutes, so run it in the background if you can. With `--json`, its progress is one JSON object per line on standard error.
 - Never edit the files inside a `.stagehand` package yourself.
 
 ## What needs a person
 
-Exit status 6 means a step is a person's to do. Ask them, and don't look for a way around it. Uploading to App Store Connect happens in the app, and so does entering API keys. Deleting needs `--yes`: only pass it when you were asked to delete.
+Exit status 6 means a step is a person's to do. Ask them, and don't look for a way around it. That's agreeing to the license on Apple's bezels (`bezel install`) and unfolding the iPhone Duo's simulator (`capture run`). Uploading to App Store Connect happens in the app, and so does entering API keys. Deleting needs `--yes`: only pass it when you were asked to delete.
 
 ## More
 

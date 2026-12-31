@@ -155,6 +155,8 @@ struct StagehandCommand: ParsableCommand {
             StyleCommand.self,
             CaptureCommand.self,
             StringsCommand.self,
+            LibraryCommand.self,
+            BezelCommand.self,
             BatchCommand.self,
             RenderCommand.self,
             ExportCommand.self,

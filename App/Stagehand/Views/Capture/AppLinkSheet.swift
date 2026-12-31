@@ -36,10 +36,12 @@ struct AppLinkSheet: View {
                     }
                     .disabled(coordinator.draft == nil)
                     
-                    Picker("Test Target", selection: Binding(get: { coordinator.draft?.testTarget ?? "" }, set: { coordinator.handle(.setTestTarget($0)) })) {
-                        Text("None").tag("")
-                        ForEach(coordinator.targets, id: \.self) { Text($0).tag($0) }
-                    }
+                    TestTargetPicker(
+                        coordinator: coordinator,
+                        scheme: coordinator.draft?.scheme ?? "",
+                        noneLabel: "None",
+                        target: Binding(get: { coordinator.draft?.testTarget ?? "" }, set: { coordinator.handle(.setTestTarget($0)) })
+                    )
                     .disabled(coordinator.draft == nil)
                     
                     Toggle("Override the Status Bar", isOn: Binding(get: { coordinator.draft?.overridesStatusBar ?? true }, set: { coordinator.handle(.setOverridesStatusBar($0)) }))
@@ -53,10 +55,12 @@ struct AppLinkSheet: View {
                             ForEach(coordinator.schemes, id: \.self) { Text($0).tag($0) }
                         }
                         
-                        Picker("Test Target", selection: Binding(get: { coordinator.draft?.platformTestTargets?[platform.rawValue] ?? "" }, set: { coordinator.handle(.setPlatformTestTarget(platform, $0)) })) {
-                            Text("Same as Above").tag("")
-                            ForEach(coordinator.targets, id: \.self) { Text($0).tag($0) }
-                        }
+                        TestTargetPicker(
+                            coordinator: coordinator,
+                            scheme: coordinator.draft?.scheme(for: platform) ?? "",
+                            noneLabel: "Same as Above",
+                            target: Binding(get: { coordinator.draft?.platformTestTargets?[platform.rawValue] ?? "" }, set: { coordinator.handle(.setPlatformTestTarget(platform, $0)) })
+                        )
                     }
                     .disabled(coordinator.draft == nil)
                 }
@@ -69,6 +73,12 @@ struct AppLinkSheet: View {
                     Text("Captures run on Stagehand's own simulators, named \"Stagehand …\". Your simulators are never touched.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                }
+                
+                if let problem = coordinator.linkProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                        .font(.callout)
                 }
                 
                 if let error = coordinator.errorMessage {
@@ -100,6 +110,39 @@ struct AppLinkSheet: View {
         }
         .frame(minWidth: 560, minHeight: 560)
         .task { coordinator.handle(.load) }
+    }
+}
+
+/// The scheme's test targets to choose from, or just its name when it has only one.
+private struct TestTargetPicker: View {
+    @Bindable private var coordinator: AppLinkCoordinator
+    @Binding private var target: String
+    private let scheme: String
+    private let noneLabel: String
+    
+    init(coordinator: AppLinkCoordinator, scheme: String, noneLabel: String, target: Binding<String>) {
+        self.coordinator = coordinator
+        self.scheme = scheme
+        self.noneLabel = noneLabel
+        self._target = target
+    }
+    
+    var body: some View {
+        if coordinator.isTestTargetSettled(scheme: scheme, target: target) {
+            LabeledContent("Test Target", value: target)
+        } else {
+            let targets = coordinator.testTargets(forScheme: scheme)
+            
+            Picker("Test Target", selection: $target) {
+                Text(noneLabel).tag("")
+                ForEach(targets, id: \.self) { Text($0).tag($0) }
+                
+                // A saved link's target stays visible, so the problem below makes sense.
+                if !target.isEmpty && !targets.contains(target) {
+                    Text(target).tag(target)
+                }
+            }
+        }
     }
 }
 

@@ -5,6 +5,16 @@ import Observation
 import StagehandModel
 import UniformTypeIdentifiers
 
+public enum AppLinkError: Error, Equatable, LocalizedError {
+    case noXcodeProject(String)
+    
+    public var errorDescription: String? {
+        switch self {
+        case let .noXcodeProject(name): "\(name) has no Xcode project or workspace in it."
+        }
+    }
+}
+
 /// The Link App sheet's coordinator: choosing an Xcode project, its scheme and test target, and each class's simulator.
 @Observable
 @MainActor
@@ -24,6 +34,9 @@ public final class AppLinkCoordinator {
     public private(set) var projectURL: URL?
     public private(set) var schemes: [String] = []
     public private(set) var targets: [String] = []
+    
+    /// What each scheme tests, for the schemes whose files say.
+    public private(set) var schemeTests: [String: SchemeReader.Tests] = [:]
     public private(set) var deviceTypes: [SimctlList.DeviceType] = []
     public private(set) var runtimes: [SimctlList.Runtime] = []
     public private(set) var isLoading = false
@@ -43,8 +56,7 @@ public final class AppLinkCoordinator {
         self.deviceClasses = DeviceClass.allCases.filter { project.project.devices.contains($0) && $0 != .mac }
 
         if let link = draft {
-            var stale = false
-            projectURL = (try? URL(resolvingBookmarkData: link.project, options: [.withoutUI], bookmarkDataIsStale: &stale)) ?? URL(filePath: link.projectPath)
+            projectURL = link.resolvedProjectURL
         }
     }
     
@@ -83,9 +95,37 @@ public final class AppLinkCoordinator {
         return [.watchOSSimulator, .macOS].filter(platforms.contains)
     }
     
+    /// The test targets to choose from for a scheme: its own, or all of the project's when its file doesn't say.
+    public func testTargets(forScheme scheme: String) -> [String] {
+        schemeTests[scheme]?.targets ?? targets
+    }
+    
+    /// Whether the scheme leaves no choice of test target.
+    public func isTestTargetSettled(scheme: String, target: String) -> Bool {
+        schemeTests[scheme]?.targets == [target]
+    }
+    
+    /// Why the link can't run: a scheme that doesn't include its test target.
+    public var linkProblem: String? {
+        guard let draft, !draft.scheme.isEmpty else {
+            return nil
+        }
+        
+        for platform in Set(project.project.devices.map(RunPlan.Platform.init)).sorted(by: { $0.rawValue < $1.rawValue }) {
+            let scheme = draft.scheme(for: platform)
+            let target = draft.testTarget(for: platform)
+            
+            if let tests = schemeTests[scheme], !tests.targets.contains(target), !target.isEmpty || tests.targets.isEmpty {
+                return CaptureRunError.schemeMissesTarget(scheme: scheme, target: target.isEmpty ? "screenshot tests" : target, schemeTargets: tests.targets).errorDescription
+            }
+        }
+        
+        return nil
+    }
+    
     public var canSave: Bool {
         guard let draft else { return false }
-        return !draft.scheme.isEmpty && !draft.testTarget.isEmpty
+        return !draft.scheme.isEmpty && !draft.testTarget.isEmpty && linkProblem == nil
     }
     
     /// Device types suited to a class, by product family.
@@ -115,25 +155,16 @@ public final class AppLinkCoordinator {
                 loadSchemes(projectURL)
             }
         case let .chooseProject(chosen):
-            guard let url = Self.xcodeProject(for: chosen, fileManager: fileManager) else {
-                errorMessage = "\(chosen.lastPathComponent) has no Xcode project or workspace in it."
-                return
+            do {
+                errorMessage = nil
+                loadSchemes(try choose(chosen))
+            } catch {
+                errorMessage = error.errorDescription
             }
-            
-            errorMessage = nil
-            projectURL = url
-            let bookmark = (try? url.bookmarkData()) ?? Data()
-            draft = AppLink(
-                project: bookmark,
-                projectPath: url.path(percentEncoded: false),
-                scheme: draft?.scheme ?? "",
-                testTarget: draft?.testTarget ?? "",
-                simulators: draft?.simulators ?? [:],
-                overridesStatusBar: draft?.overridesStatusBar ?? true
-            )
-            loadSchemes(url)
         case let .setScheme(scheme):
+            let target = suggestedTestTarget(for: scheme, current: draft?.testTarget ?? "")
             draft?.scheme = scheme
+            draft?.testTarget = target
         case let .setTestTarget(target):
             draft?.testTarget = target
         case let .setSimulator(device, spec):
@@ -141,51 +172,119 @@ public final class AppLinkCoordinator {
         case let .setOverridesStatusBar(value):
             draft?.overridesStatusBar = value
         case let .setPlatformScheme(platform, scheme):
-            draft?.platformSchemes = (draft?.platformSchemes ?? [:]).merging([platform.rawValue: scheme]) { $1 }.filter { !$0.value.isEmpty }
+            let current = draft?.platformTestTargets?[platform.rawValue] ?? ""
+            let target = scheme.isEmpty ? "" : suggestedTestTarget(for: scheme, current: current)
+            draft?.setPlatformScheme(scheme, for: platform)
+            draft?.setPlatformTestTarget(target, for: platform)
         case let .setPlatformTestTarget(platform, target):
-            draft?.platformTestTargets = (draft?.platformTestTargets ?? [:]).merging([platform.rawValue: target]) { $1 }.filter { !$0.value.isEmpty }
+            draft?.setPlatformTestTarget(target, for: platform)
         case .save:
             project.handle(.setAppLink(draft))
         }
     }
     
-    private func loadSchemes(_ url: URL) {
-        let runner = runner
-        isLoading = true
+    /// Starts a link to the Xcode project a URL means, without listing its schemes yet (``loadSchemes(in:)``).
+    @discardableResult
+    public func choose(_ chosen: URL) throws(AppLinkError) -> URL {
+        guard let url = Self.xcodeProject(for: chosen, fileManager: fileManager) else {
+            throw .noXcodeProject(chosen.lastPathComponent)
+        }
         
+        projectURL = url
+        let bookmark = (try? url.bookmarkData()) ?? Data()
+        
+        // Another app's schemes, targets and platforms don't carry over, but the simulators do.
+        if var link = draft, link.projectPath == url.path(percentEncoded: false) {
+            link.project = bookmark
+            draft = link
+        } else {
+            draft = AppLink(
+                project: bookmark,
+                projectPath: url.path(percentEncoded: false),
+                scheme: "",
+                testTarget: "",
+                simulators: draft?.simulators ?? [:],
+                overridesStatusBar: draft?.overridesStatusBar ?? true
+            )
+        }
+        
+        return url
+    }
+    
+    /// The test target a scheme leaves no choice about: its only one, or the current one while the scheme has it. With
+    /// several to choose from, one that's named for screenshots, or else none, so the user picks.
+    private func suggestedTestTarget(for scheme: String, current: String) -> String {
+        guard !scheme.isEmpty, let targets = schemeTests[scheme]?.targets else {
+            return current
+        }
+        
+        if targets.contains(current) || targets.count == 1 {
+            return targets.contains(current) ? current : targets[0]
+        }
+        
+        let named = targets.filter { $0.localizedCaseInsensitiveContains("screenshot") }
+        return named.count == 1 ? named[0] : ""
+    }
+    
+    private func loadSchemes(_ url: URL) {
         Task { [weak self] in
-            do {
-                let list = try await runner.list(projectURL: url)
-                self?.schemes = list.schemes
-                self?.targets = list.targets
-                
-                if self?.draft?.scheme.isEmpty == true, let scheme = list.schemes.first(where: { $0.localizedCaseInsensitiveContains("screenshot") }) {
-                    self?.draft?.scheme = scheme
-                }
-                
-                if self?.draft?.testTarget.isEmpty == true, let target = list.targets.first(where: { $0.localizedCaseInsensitiveContains("screenshot") || $0.hasSuffix("UITests") }) {
-                    self?.draft?.testTarget = target
-                }
-            } catch {
-                self?.errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
-            }
-            
-            self?.isLoading = false
+            await self?.showingErrors { try await self?.loadSchemes(in: url) }
         }
     }
     
     private func loadSimulators() {
-        let runner = runner
-        
         Task { [weak self] in
-            do {
-                let options = try await runner.simulatorOptions()
-                self?.deviceTypes = options.devicetypes ?? []
-                self?.runtimes = options.runtimes ?? []
-            } catch {
-                self?.errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+            await self?.showingErrors { try await self?.loadSimulatorOptions() }
+        }
+    }
+    
+    private func showingErrors(_ body: () async throws -> Void) async {
+        do {
+            try await body()
+        } catch {
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        }
+    }
+    
+    /// Lists a project's schemes and what each one tests, and fills in a link that has none yet.
+    public func loadSchemes(in url: URL) async throws {
+        isLoading = true
+        defer { isLoading = false }
+        let list = try await runner.list(projectURL: url)
+        
+        // Another project was chosen while this one's list loaded.
+        guard url == projectURL else {
+            return
+        }
+        
+        schemes = list.schemes
+        targets = list.targets
+        schemeTests = Dictionary(list.schemes.compactMap { scheme in runner.tests(scheme: scheme, projectURL: url).map { (scheme, $0) } }) { first, _ in first }
+        
+        guard let link = draft else {
+            return
+        }
+        
+        if link.scheme.isEmpty, let scheme = list.schemes.first(where: { $0.localizedCaseInsensitiveContains("screenshot") }) {
+            handle(.setScheme(scheme))
+        }
+        
+        if draft?.testTarget.isEmpty == true, let scheme = draft?.scheme {
+            let target = suggestedTestTarget(for: scheme, current: "")
+            draft?.testTarget = target
+            
+            // The scheme's file doesn't say, so guess from the project's targets.
+            if schemeTests[scheme] == nil, let target = list.targets.first(where: { $0.localizedCaseInsensitiveContains("screenshot") || $0.hasSuffix("UITests") }) {
+                draft?.testTarget = target
             }
         }
+    }
+    
+    /// Lists the device types and runtimes a class's simulator can use.
+    public func loadSimulatorOptions(developerDir: String? = nil) async throws {
+        let options = try await runner.simulatorOptions(developerDir: developerDir)
+        deviceTypes = options.devicetypes ?? []
+        runtimes = options.runtimes ?? []
     }
 }
 #endif

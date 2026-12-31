@@ -85,6 +85,7 @@ public struct RunPlan: Hashable, Sendable {
     
     /// A plan for every capture the project's sets need, in each app locale.
     ///
+    /// Without `onlyTesting`, a pass runs its platform's linked test target, and never the scheme's other tests.
     /// Passes are ordered by developer directory and simulator, and the Duo's outer display comes before its inner one,
     /// since it boots folded.
     public static func make(
@@ -99,15 +100,18 @@ public struct RunPlan: Hashable, Sendable {
         var passes: [Pass] = []
         
         for device in wanted {
+            let platform = Platform(device)
+            let testTarget = link?.testTarget(for: platform) ?? ""
+            
             for locale in locales {
                 passes.append(Pass(
                     deviceClass: device,
                     simulatorName: simulatorName(for: device),
                     simulator: link?.simulators[device] ?? (device == .duoOuter ? link?.simulators[.duoInner] : device == .duoInner ? link?.simulators[.duoOuter] : nil),
-                    platform: Platform(device),
+                    platform: platform,
                     locale: locale,
                     appLocale: project.appLocale(for: locale),
-                    onlyTesting: onlyTesting,
+                    onlyTesting: onlyTesting.isEmpty && !testTarget.isEmpty ? [testTarget] : onlyTesting,
                     posture: device == .duoInner ? .unfolded : .asBooted
                 ))
             }
@@ -121,5 +125,33 @@ public struct RunPlan: Hashable, Sendable {
         }
         
         return RunPlan(passes: passes)
+    }
+}
+
+extension AppLink {
+    /// The test target with a platform's screenshots: its own, or the link's.
+    public func testTarget(for platform: RunPlan.Platform) -> String {
+        platformTestTargets?[platform.rawValue].flatMap { $0.isEmpty ? nil : $0 } ?? testTarget
+    }
+    
+    /// The scheme that builds a platform's screenshot tests: its own, or the link's.
+    public func scheme(for platform: RunPlan.Platform) -> String {
+        platformSchemes?[platform.rawValue].flatMap { $0.isEmpty ? nil : $0 } ?? scheme
+    }
+    
+    /// Gives a platform a scheme of its own, or with an empty name goes back to the link's.
+    public mutating func setPlatformScheme(_ scheme: String, for platform: RunPlan.Platform) {
+        platformSchemes = Self.setting(scheme, for: platform, in: platformSchemes)
+    }
+    
+    /// Gives a platform a test target of its own, or with an empty name goes back to the link's.
+    public mutating func setPlatformTestTarget(_ target: String, for platform: RunPlan.Platform) {
+        platformTestTargets = Self.setting(target, for: platform, in: platformTestTargets)
+    }
+    
+    private static func setting(_ value: String, for platform: RunPlan.Platform, in values: [String: String]?) -> [String: String]? {
+        var values = values ?? [:]
+        values[platform.rawValue] = value.isEmpty ? nil : value
+        return values.isEmpty ? nil : values
     }
 }

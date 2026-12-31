@@ -129,7 +129,7 @@ struct DocumentationTests {
         case .saveStyleToLibrary: .command("style save")
         case .checkForBaseUpdate: .command("style check")
         case .prepareMerge, .applyMerge: .command("style merge")
-        case .setAppLink: .none("`capture link` comes with capture runs (TASKS 13.5).")
+        case .setAppLink: .command("capture link")
         case .present, .selectSet, .selectCell, .selectTarget, .selectLocale, .selectTemplate, .showContactSheet, .showCanvas:
             .none("Only changes what the window shows.")
         case .requestDetach, .cancelDetach, .cancelMerge, .dismissImportIssues, .dismissAlert: .none("Answers a question the window asked.")

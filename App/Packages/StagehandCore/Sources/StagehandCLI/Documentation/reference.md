@@ -1448,7 +1448,7 @@ stagehand style merge --take project --library-path primary.size.base -p Shots.s
 
 ## capture
 
-Bring in the raw screenshots slides show.
+Bring in the raw screenshots slides show: import them, or run an app's screenshot tests.
 
 ### capture list
 
@@ -1526,6 +1526,97 @@ Examples:
 stagehand capture undo-quirk map duo-inner-rotated-180 --device duo-inner -p Shots.stagehand
 ```
 
+### capture schemes
+
+List an Xcode project's schemes, and the test targets each one runs.
+
+```
+stagehand capture schemes <path>
+```
+
+- `<path>`: The .xcodeproj or .xcworkspace, or the folder it's in.
+
+Examples:
+
+```sh
+stagehand capture schemes ~/Developer/TrekPoint
+stagehand capture schemes ~/Developer/TrekPoint/TrekPoint.xcodeproj --json
+```
+
+### capture simulators
+
+List the simulators a device's captures can run on.
+
+```
+stagehand capture simulators [options]
+```
+
+These are Xcode's device types and the systems they run. Stagehand makes its own simulators from them, named "Stagehand …", and never touches yours.
+
+- `--device <device>`: Only this device's. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+- `--developer-dir <path>`: Another Xcode's developer directory.
+
+Examples:
+
+```sh
+stagehand capture simulators --device iphone
+stagehand capture simulators --device ipad --json
+```
+
+### capture link
+
+Link the project to an app's Xcode project, so its screenshot tests can run.
+
+```
+stagehand capture link [options]
+```
+
+With no options, it shows the link. A scheme with one test target needs no --test-target. Each device needs a simulator: pick one whose screenshots are the size you export, like a Pro Max for the 6.9-inch iPhone.
+
+- `--xcode <path>`: The app's .xcodeproj or .xcworkspace, or the folder it's in.
+- `--scheme <scheme>`: The scheme that builds the screenshot tests.
+- `--test-target <test-target>`: The test target with the screenshot tests. Only these tests run.
+- `--platform <platform>`: Set --scheme and --test-target for this platform only. An empty --scheme goes back to the shared one. One of `watch`, `mac`.
+- `--simulator <device=type[@version]>`: A device's simulator, from `stagehand capture simulators`. The newest system is used unless one follows an @. Repeat it for each device.
+- `--developer-dir <device=path>`: Another Xcode for a device's simulator, like a beta's Contents/Developer folder. Repeat it for each device.
+- `--status-bar`: Show 9:41 and full bars. Turn it off when the app hides the status bar itself.
+- `--no-status-bar`: Show 9:41 and full bars. Turn it off when the app hides the status bar itself.
+- `--unlink`: Remove the link. Captures stay.
+
+Examples:
+
+```sh
+stagehand capture link --xcode ~/Developer/TrekPoint --scheme TrekPointScreenshots --simulator "iphone=iPhone 17 Pro Max" --simulator "ipad=iPad Pro 13-inch (M5)" -p Shots.stagehand
+stagehand capture link --simulator "iphone=iPhone 17 Pro Max@27.1" -p Shots.stagehand
+stagehand capture link --platform watch --scheme WatchScreenshots -p Shots.stagehand
+stagehand capture link -p Shots.stagehand
+```
+
+### capture run
+
+Run the linked app's screenshot tests, and import what they capture.
+
+```
+stagehand capture run [options]
+```
+
+It builds once, then runs the tests on Stagehand's own simulators, once per device and language, which takes minutes. Each device's captures are saved as soon as they're in, so stopping it (Ctrl-C) keeps what's finished. Progress goes to standard error: as text, or with --json as one JSON object per line.
+
+An iPhone Duo has to be unfolded by a person, so without a terminal its inner display is skipped. Run one at a time, here or in the app.
+
+- `--device <device>`: Only this device. Repeat it for more. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+- `--locale <locale>`: Only this language. Repeat it for more.
+- `--slide <slide>`: Only the tests that took this slide's captures before. Repeat it for more.
+- `--verbose`: Show xcodebuild's output too, on standard error.
+
+Examples:
+
+```sh
+stagehand capture run -p Shots.stagehand
+stagehand capture run --device iphone --locale de-DE -p Shots.stagehand
+stagehand capture run --slide 2 --device ipad -p Shots.stagehand
+```
+
 ## strings
 
 Translate slides' text through a String Catalog.
@@ -1562,6 +1653,143 @@ Examples:
 
 ```sh
 stagehand strings import Marketing.xcstrings -p Shots.stagehand
+```
+
+## library
+
+Look at the library's template sets, which new projects start from.
+
+### library list
+
+List the library's template sets, and where the library is.
+
+```
+stagehand library list
+```
+
+Save a project's template set to it with `stagehand style save`, and start from one with `stagehand project new --template-set`.
+
+Examples:
+
+```sh
+stagehand library list
+```
+
+## bezel
+
+Manage the library's device bezels.
+
+### bezel list
+
+List the library's bezels.
+
+```
+stagehand bezel list [options]
+```
+
+- `--device <device>`: Only this device's. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+
+Examples:
+
+```sh
+stagehand bezel list
+stagehand bezel list --device iphone --json
+```
+
+### bezel import
+
+Import a bezel from a PNG with a transparent screen.
+
+```
+stagehand bezel import <file> --device <device> [options]
+```
+
+Stagehand finds the screen in the image. The same image again changes nothing.
+
+- `<file>`: The PNG.
+- `--device <device>`: The device it's for. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+- `--model <model>`: The model's name. Defaults to the file's.
+- `--color <color>`: The color's name.
+
+Examples:
+
+```sh
+stagehand bezel import "iPhone 17 Pro - Silver.png" --device iphone --model "iPhone 17 Pro" --color Silver
+```
+
+### bezel remove
+
+Remove a bezel from the library.
+
+```
+stagehand bezel remove <bezel> [options]
+```
+
+Projects keep the bezels they've pinned, since they hold copies of their own.
+
+- `-y, --yes`: Don't ask before deleting.
+- `<bezel>`: The bezel's ID or name.
+
+Examples:
+
+```sh
+stagehand bezel remove phone-iphone-17-pro-silver --yes
+```
+
+### bezel default
+
+Choose the bezel templates on Library Default use for a device.
+
+```
+stagehand bezel default <device> [<bezel>] [options]
+```
+
+- `<device>`: The device. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+- `<bezel>`: The bezel's ID or name.
+- `--clear`: Have no default, so the closest screen shape is used.
+
+Examples:
+
+```sh
+stagehand bezel default iphone "iPhone 17 Pro Silver"
+stagehand bezel default iphone --clear
+```
+
+### bezel available
+
+List the bezels Apple offers, and which are installed.
+
+```
+stagehand bezel available [options]
+```
+
+They come from Apple Design Resources, so this needs the internet.
+
+- `--device <device>`: Only this device's. One of `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac`, `watch`.
+
+Examples:
+
+```sh
+stagehand bezel available
+stagehand bezel available --device ipad
+```
+
+### bezel install
+
+Download one of Apple's bezel sets, and install it once a person agrees to its license.
+
+```
+stagehand bezel install <product>
+```
+
+Only a person can agree to Apple's license, so this needs a terminal: it shows the license and waits for them to type agree. There's no option to skip that. Downloads are 7 MB to 450 MB.
+
+- `<product>`: The product, from `stagehand bezel available`.
+
+Examples:
+
+```sh
+stagehand bezel install "iPhone 17"
 ```
 
 ## batch

@@ -85,6 +85,13 @@ enum JSONValue: Hashable, Sendable, Codable {
         }
     }
     
+    /// On one line, for output that's one object per line.
+    func compact() -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
+    }
+    
     /// Formatted for people and agents alike, with sorted keys so output is stable.
     func formatted() -> String {
         let encoder = JSONEncoder()

@@ -215,6 +215,52 @@ import Testing
         ])
     }
     
+    /// Regression test: a full run left out `-only-testing:`, so TrekPoint, linked to a scheme with all of its tests, ran
+    /// its unit and UI tests instead of its screenshots.
+    @Test func aFullRunOnlyTestsTheLinkedTarget() throws {
+        var project = Project.fixture()
+        project.devices = [.phone, .watch]
+        project.appLink = AppLink(project: Data(), projectPath: "/a.xcodeproj", scheme: "S", testTarget: "Shots", simulators: [.phone: Self.phoneSpec], platformTestTargets: ["watchOS Simulator": "WatchShots"])
+        
+        let targets = Dictionary(grouping: RunPlan.make(project: project).passes, by: \.deviceClass).mapValues { $0.map(\.onlyTesting) }
+        #expect(targets[.phone]?.allSatisfy { $0 == ["Shots"] } == true)
+        #expect(targets[.watch]?.allSatisfy { $0 == ["WatchShots"] } == true)
+        
+        let one = RunPlan.make(project: project, classes: [.phone], onlyTesting: ["Shots/Tests/testOne"])
+        #expect(one.passes.allSatisfy { $0.onlyTesting == ["Shots/Tests/testOne"] })
+    }
+    
+    /// Regression test: a link whose scheme doesn't include its test target built the app and ran the wrong tests.
+    @Test func aSchemeWithoutTheTestTargetIsRefusedBeforeBuilding() async throws {
+        let fileManager = InMemoryFileManager(files: SchemeFixtures.project("/Apps/TrekPoint/TrekPoint.xcodeproj", schemes: ["TrekPointScreenshots": ["TrekPointTests", "TrekPointUITests"]]))
+        let tools = fakeTools(fileManager: fileManager)
+        
+        await #expect(throws: CaptureRunError.schemeMissesTarget(scheme: "TrekPointScreenshots", target: "TrekPointScreenshots", schemeTargets: ["TrekPointTests", "TrekPointUITests"])) {
+            _ = try await run(RunPlan(passes: [phonePass()]), tools: tools, fileManager: fileManager)
+        }
+        
+        #expect(tools.commands.isEmpty)
+    }
+    
+    /// Regression test: the runner took the `.xctestrun` whose name sorts last, so after switching schemes it could run
+    /// the old scheme's tests.
+    @Test func theLinkedSchemesTestRunIsUsed() {
+        let files = [
+            "TrekPoint_iphonesimulator27.1-arm64.xctestrun",
+            "TrekPointScreenshots_iphonesimulator27.1-arm64.xctestrun",
+            "TrekPoint_Unit Tests_iphonesimulator27.1-arm64.xctestrun",
+            "TrekPointWatch_watchsimulator27.1-arm64.xctestrun",
+        ].map { URL(filePath: "/Products/\($0)") }
+        let name = { (scheme: String, plan: String?) in
+            CaptureRunner.testRun(in: files, scheme: scheme, testPlan: plan, platform: .iOSSimulator)?.lastPathComponent
+        }
+        
+        #expect(name("TrekPoint", nil) == "TrekPoint_iphonesimulator27.1-arm64.xctestrun")
+        #expect(name("TrekPoint", "Unit Tests") == "TrekPoint_Unit Tests_iphonesimulator27.1-arm64.xctestrun")
+        #expect(name("TrekPointScreenshots", nil) == "TrekPointScreenshots_iphonesimulator27.1-arm64.xctestrun")
+        #expect(name("Other", nil) == nil)
+    }
+    
     @Test func onlyStagehandSimulatorsAreBootedOrChanged() async throws {
         let fileManager = InMemoryFileManager()
         let devices = """

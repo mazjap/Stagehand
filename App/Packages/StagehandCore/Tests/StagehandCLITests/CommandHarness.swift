@@ -50,6 +50,10 @@ final class CommandHarness {
     /// How commands reach the app. By default, it has nothing open.
     var live: any LiveEditProvider = NoLiveEditing()
     
+    /// Answers the tools commands launch, like `xcodebuild`.
+    var processes = FakeProcessRunner()
+    var downloads = FakeBezelDownloads()
+    
     init(files: any FileManagerProvider = InMemoryFileManager()) {
         self.files = files
     }
@@ -72,9 +76,16 @@ final class CommandHarness {
         let status = await withDependencies {
             $0.fileManager = files
             $0.liveEditing = live
+            $0.processRunner = processes
+            $0.bezelDownloads = downloads
             $0.ubiquity = FixedUbiquity(url: URL(filePath: "/library", directoryHint: .isDirectory))
         } operation: {
-            await CommandIO.$current.withValue(io) { await CommandLineTool.run(arguments) }
+            // The runner takes its process runner and file system from the dependencies where it's made.
+            await withDependencies {
+                $0.captureRunner = CaptureRunner()
+            } operation: {
+                await CommandIO.$current.withValue(io) { await CommandLineTool.run(arguments) }
+            }
         }
         
         let output = capture.value

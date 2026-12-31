@@ -78,7 +78,7 @@ Each slide has a **capture key** per device (in the **Slide** inspector). A scre
 
 1. **Drag and drop:** onto a slide's cell in the contact sheet, or onto the canvas, for that slide. Dropped on the contact sheet's background, a file goes to the slide whose capture key matches its name (`Read the Land.png` is `read-the-land`). The device always comes from the pixel size.
 2. **Capture › Import Screenshots Folder…:** imports every image in a folder and its subfolders, keyed by file name, for screenshot tests you run yourself.
-3. **Capture › Run Captures (⌘R):** runs your app's screenshot tests. First, **Capture › Link App…**: choose the `.xcodeproj` or `.xcworkspace` (or its folder), the **scheme** (its test action has to include the screenshot test target), the **test target**, and a simulator for each device. Stagehand builds once, then runs the tests on its own simulators (named "Stagehand …"; yours are never touched), once per device and language, and imports the results. **Recapture** on a cell re-runs just that test.
+3. **Capture › Run Captures (⌘R):** runs your app's screenshot tests. First, **Capture › Link App…**: choose the `.xcodeproj` or `.xcworkspace` (or its folder), the **scheme** that runs your screenshot tests, and a simulator for each device. The **test target** comes from the scheme, and you only choose it when the scheme has more than one. Only that target's tests run. If the scheme doesn't include it, Stagehand says so instead of running the wrong tests. Stagehand builds once, then runs the tests on its own simulators (named "Stagehand …"; yours are never touched), once per device and language, and imports the results. **Recapture** on a cell re-runs just that test.
 
    Run Captures works best with [the capture kit](#the-capture-kit). Tests that attach plain screenshots (`XCTAttachment(screenshot:)` with a name) also import, keyed by the attachment's name.
 
@@ -115,7 +115,7 @@ Set the source language and the listing languages in the **Project** inspector. 
 
 ## The `stagehand` command
 
-Everything above except running captures and uploading also works from a terminal, for scripts and coding agents. It edits the same projects:
+Everything above except uploading also works from a terminal, for scripts and coding agents. It edits the same projects:
 
 ```sh
 stagehand project new Shots.stagehand --device iphone --device ipad
