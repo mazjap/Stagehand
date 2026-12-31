@@ -8,6 +8,10 @@ Pass `-p <path>`, set `STAGEHAND_PROJECT`, or run the command in the project's f
 
 `stagehand doctor` prints the library it's using. A command built from the source with `swift run` has no iCloud access, so it uses a local library. Use the command that comes with the app, or pass `--library <folder>`.
 
+## "Stagehand is open, but didn't answer"
+
+The app is running but can't say which documents it has open, so the command won't write underneath it. It may be an older version from before the command existed, or stuck. Quit it and run the command again.
+
 ## The first command is slow
 
 iCloud may have moved the library's files off this Mac, and they're downloaded when they're needed.

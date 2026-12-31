@@ -22,7 +22,7 @@ With `--json`, a command prints one JSON object to standard output, whether it w
 }
 ```
 
-- `data` depends on the command. Commands that edit always add `changes` (what differs in the document) and `saved`.
+- `data` depends on the command. Commands that edit always add `changes` (what differs in the document), `saved`, and `openInApp` (the change was made in the app, which saves the file).
 - `warnings` are worth reading: the command worked, but something may not be what you wanted.
 - `hint` can be `null`.
 - `project validate` prints its `data` even when it exits with 4.

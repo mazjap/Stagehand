@@ -127,7 +127,9 @@ stagehand export -o Export
 
 Every command takes `--help` and `--json`. `stagehand docs` has the guides, which are also in [`docs/cli`](App/Packages/StagehandCore/Sources/StagehandCLI/Documentation/). Agents should start with `stagehand docs agent`.
 
-For now, run it from the source: `swift run --package-path App/Packages/StagehandCore stagehand docs`. Close a project in the app before changing it with the command.
+For now, run it from the source: `swift run --package-path App/Packages/StagehandCore stagehand docs`.
+
+A project can stay open in the app: the command's changes show up there right away, and each command is one undo step (⌘Z).
 
 ## The capture kit
 

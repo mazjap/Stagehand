@@ -71,11 +71,7 @@ final class ProjectSession {
         }
         
         let url = try options.url()
-        return try await ProjectSession(url: url, loaded: try await store(for: url).load())
-    }
-    
-    static func store(for url: URL) -> any DocumentStore {
-        FileDocumentStore(url: url)
+        return try await ProjectSession(url: url, loaded: try await CurrentDocumentStore(url: url).loadForReading())
     }
     
     /// How many times an edit is made again when the document changes underneath it.
@@ -89,7 +85,7 @@ final class ProjectSession {
         }
         
         let url = try options.document.url()
-        let store = store(for: url)
+        let store = CurrentDocumentStore(url: url)
         var attempt = 1
         
         while true {
@@ -103,6 +99,7 @@ final class ProjectSession {
                 do {
                     try await store.save(contents, kind: loaded.kind, replacing: loaded.revision, name: name)
                 } catch let error as CommandError where error.status == .conflict && retrying && attempt < attempts {
+                    try await Task.sleep(for: .milliseconds(100 * attempt))
                     attempt += 1
                     continue
                 }
@@ -111,7 +108,12 @@ final class ProjectSession {
             if case var .object(data) = result.data {
                 data["changes"] = .array(changes.map(JSONValue.string))
                 data["saved"] = .bool(!changes.isEmpty && !options.dryRun)
+                data["openInApp"] = .bool(store.isOpenInApp)
                 result.data = .object(data)
+            }
+            
+            if store.isOpenInApp && !changes.isEmpty && !options.dryRun {
+                result.text += "\nIt's open in Stagehand, so the change was made there. Undo it with ⌘Z."
             }
             
             if changes.isEmpty {

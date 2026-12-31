@@ -140,7 +140,7 @@ xcrun xcresulttool export attachments --path /tmp/shots.xcresult --output-path /
 
 It makes and edits projects, imports screenshots, draws previews and exports, without the app's windows. Start with `stagehand docs agent`, which is one page. In this repository, run it with `swift run --package-path App/Packages/StagehandCore stagehand docs agent`. Every command takes `--json`, and its exit status says what kind of problem there was. Check layouts with `stagehand slide show <slide> --resolved --json` (frames, line counts and overlaps) and by looking at `stagehand render sheet`.
 
-Close the project in the app before changing it with the command.
+The project can be open in the app: changes appear there as one undo step per command, and the app saves them.
 
 ## The documents, if you have to read one
 

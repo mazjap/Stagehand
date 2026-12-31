@@ -14,6 +14,7 @@ struct StagehandApp: App {
         // system's "Close windows when quitting an application" setting says. Setting this in the app's own domain
         // overrides the system's.
         UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
+        LiveEditServer.shared.start()
         #endif
     }
     

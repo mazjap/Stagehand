@@ -76,6 +76,11 @@ struct ProjectWindow: View {
             #endif
             
             coordinator.undoManager = undoManager
+            
+            #if os(macOS)
+            LiveEditServer.shared.register(coordinator)
+            #endif
+            
             await coordinator.start()
         }
         #if os(macOS)

@@ -20,6 +20,72 @@ protocol DocumentStore {
     func save(_ contents: ProjectContents, kind: DocumentKind, replacing revision: String, name: String) async throws
 }
 
+/// A document wherever it is now: in the app when it's open there, or else on disk.
+@MainActor
+final class CurrentDocumentStore: DocumentStore {
+    private let url: URL
+    private let file: FileDocumentStore
+    private var checkout: LiveCheckout?
+    
+    /// Whether the last save went to the app, which writes the file itself.
+    private(set) var isOpenInApp = false
+    
+    @Dependency(\.liveEditing) private var live
+    
+    init(url: URL) {
+        self.url = url
+        self.file = FileDocumentStore(url: url)
+    }
+    
+    // MARK: - Functions
+    
+    func load() async throws -> LoadedDocument {
+        _ = try FileDocumentStore.kind(of: url)
+        checkout = try await converting { try await live.checkOut(url) }
+        isOpenInApp = checkout != nil
+        
+        guard let checkout else {
+            return try file.load()
+        }
+        
+        return LoadedDocument(contents: checkout.contents, kind: checkout.kind, revision: "")
+    }
+    
+    /// Loads a document to read, from disk when the app can't say whether it has it open.
+    func loadForReading() async throws -> LoadedDocument {
+        do {
+            return try await load()
+        } catch let error as CommandError where error.status == .conflict {
+            CommandIO.progress("warning: \(error.message) Reading the saved file.")
+            return try file.load()
+        }
+    }
+    
+    func save(_ contents: ProjectContents, kind: DocumentKind, replacing revision: String, name: String) async throws {
+        if let checkout {
+            try await converting { try await live.commit(contents, to: checkout, name: name) }
+            return
+        }
+        
+        // It may have been opened since it was read.
+        guard try await converting({ try await live.checkOut(url) }) == nil else {
+            throw CommandError(.conflict, "\(url.lastPathComponent) was opened in Stagehand while this command was running, so nothing was saved.", hint: "Run the command again.")
+        }
+        
+        try file.save(contents, kind: kind, replacing: revision, name: name)
+    }
+    
+    private func converting<Value>(_ body: () async throws -> Value) async throws -> Value {
+        do {
+            return try await body()
+        } catch LiveEditError.notAnswering {
+            throw CommandError(.conflict, LiveEditError.notAnswering.localizedDescription, hint: "Quit Stagehand, or update it if it's an older version, and run the command again.")
+        } catch let error as LiveEditError {
+            throw CommandError(.conflict, "\(error.localizedDescription) Nothing was saved.", hint: "Run the command again.")
+        }
+    }
+}
+
 /// A document on disk. It's replaced whole, in one step, and only if nothing else changed it in the meantime.
 @MainActor
 struct FileDocumentStore: DocumentStore {

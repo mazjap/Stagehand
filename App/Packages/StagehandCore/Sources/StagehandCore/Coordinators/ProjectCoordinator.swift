@@ -800,6 +800,14 @@ public final class ProjectCoordinator {
         }
     }
     
+    /// Replaces everything in the document with one undo step, keeping the selection where it can: an edit made outside
+    /// the window, by the `stagehand` command (see `LiveEditServer`).
+    public func apply(_ contents: ProjectContents, name: String) {
+        if contents != document.contents {
+            restore(contents, name: name)
+        }
+    }
+    
     private func restore(_ contents: ProjectContents, name: String) {
         let current = document.contents
         let fontsChanged = current.fonts != contents.fonts

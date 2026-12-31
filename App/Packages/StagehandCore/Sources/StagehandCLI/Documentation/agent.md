@@ -40,6 +40,7 @@ Check each device and each language, not just the first: text is longer in Germa
 - Name slides by number, title, slug or ID, and templates by name or ID. Numbers change when slides move, so use titles or IDs in scripts.
 - `--dry-run` shows what an edit would change.
 - For more than a few edits, use `stagehand batch`: it's one save, and nothing is saved if any line fails.
+- The project can be open in the app. Your changes show up there right away, each command as one undo step, and you see the user's unsaved changes. Exit status 5 means they were changing it at the same time: run the command again.
 - Never edit the files inside a `.stagehand` package yourself.
 
 ## What needs a person

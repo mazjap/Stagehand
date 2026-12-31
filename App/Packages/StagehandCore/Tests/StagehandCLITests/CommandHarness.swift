@@ -47,6 +47,9 @@ final class CommandHarness {
     /// What a person types when asked, or `nil` when there's no terminal.
     var answer: String?
     
+    /// How commands reach the app. By default, it has nothing open.
+    var live: any LiveEditProvider = NoLiveEditing()
+    
     init(files: any FileManagerProvider = InMemoryFileManager()) {
         self.files = files
     }
@@ -68,6 +71,7 @@ final class CommandHarness {
         
         let status = await withDependencies {
             $0.fileManager = files
+            $0.liveEditing = live
             $0.ubiquity = FixedUbiquity(url: URL(filePath: "/library", directoryHint: .isDirectory))
         } operation: {
             await CommandIO.$current.withValue(io) { await CommandLineTool.run(arguments) }

@@ -7,6 +7,8 @@
 
 A command reads the document, makes its change and replaces the document in one step. If something else saved it in between, the command makes its edit again on the new version. It never writes a document it can't read, like one from a newer Stagehand.
 
+When the document is **open in the app**, the command works through the app instead. It starts from what's on screen (unsaved changes included), its change appears there at once as one undo step, and the app saves the file a few seconds later. If the user changes something at the same moment, the command makes its edit again on top.
+
 ## Devices and sizes
 
 A **device** is a kind of screen: `iphone`, `duo-outer`, `duo-inner`, `ipad`, `mac` or `watch`. A **size** (or target) is one of the pixel sizes App Store Connect takes for a device. `stagehand target list` shows them all. You design once per device, and every size of it is drawn from that.
