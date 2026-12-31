@@ -1,7 +1,6 @@
 import StagehandCore
 import SwiftUI
 
-@main
 struct StagehandApp: App {
     @State private var newProject = NewProjectPicker()
     

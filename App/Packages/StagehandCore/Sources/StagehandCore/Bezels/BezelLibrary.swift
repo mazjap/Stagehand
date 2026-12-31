@@ -31,6 +31,7 @@ public struct BezelLibrary: Sendable {
         
         var bezels: [BezelID: BezelInfo] = [:]
         let decoder = FormatMigration.makeDecoder()
+        fileManager.startDownloading(urls.filter { $0.pathExtension == "json" })
         
         for url in urls where url.pathExtension == "json" && ![Self.defaultsFile, Self.sourcesFile].contains(url.lastPathComponent) {
             do {

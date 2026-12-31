@@ -48,7 +48,10 @@ public struct StyleLibrary: Sendable {
             return []
         }
         
-        return urls.filter { $0.pathExtension == "stagehandstyle" }.compactMap { url in
+        let packages = urls.filter { $0.pathExtension == "stagehandstyle" }
+        fileManager.startDownloading(packages.map { $0.appending(path: StylePackage.styleFile) })
+        
+        return packages.compactMap { url in
             do {
                 let data = try fileManager.read(url.appending(path: StylePackage.styleFile))
                 let file = try FormatMigration.decode(StyleFile.self, from: data, fileName: StylePackage.styleFile, currentVersion: StyleFile.currentFormatVersion, steps: StylePackage.styleSteps)

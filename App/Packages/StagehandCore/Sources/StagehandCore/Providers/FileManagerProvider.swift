@@ -14,6 +14,16 @@ public protocol FileManagerProvider: Sendable {
     func write(_ data: Data, to url: URL) throws
     func copyItem(at source: URL, to destination: URL) throws
     func removeItem(at url: URL) throws
+    
+    /// Starts downloading any of these files that iCloud has removed from this Mac, without waiting for them.
+    ///
+    /// Reading such a file waits for its download, so reading many one by one takes minutes. Asking for all of them
+    /// first lets them download together.
+    func startDownloading(_ urls: [URL])
+}
+
+extension FileManagerProvider {
+    public func startDownloading(_ urls: [URL]) {}
 }
 
 public struct LiveFileManager: FileManagerProvider {
@@ -60,6 +70,16 @@ public struct LiveFileManager: FileManagerProvider {
     
     public func removeItem(at url: URL) throws {
         try manager.removeItem(at: url)
+    }
+    
+    public func startDownloading(_ urls: [URL]) {
+        for url in urls {
+            let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
+            
+            if values?.isUbiquitousItem == true, values?.ubiquitousItemDownloadingStatus == .notDownloaded {
+                try? manager.startDownloadingUbiquitousItem(at: url)
+            }
+        }
     }
 }
 

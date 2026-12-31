@@ -9,10 +9,13 @@ let package = Package(
         .iOS("27.0"),
     ],
     products: [
-        .library(name: "StagehandCore", targets: ["StagehandCore"]),
+        // NOTE: - The CLI is in the same product as the core, so the app links one product and gets both.
+        .library(name: "StagehandCore", targets: ["StagehandCore", "StagehandCLI"]),
+        .executable(name: "stagehand", targets: ["stagehand"]),
     ],
     dependencies: [
         .package(name: "Stagehand", path: "../../.."),
+        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
         .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.0"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.19.0"),
     ],
@@ -25,6 +28,16 @@ let package = Package(
                 .product(name: "DependenciesMacros", package: "swift-dependencies"),
             ]
         ),
+        .target(
+            name: "StagehandCLI",
+            dependencies: [
+                "StagehandCore",
+                .product(name: "StagehandModel", package: "Stagehand"),
+                .product(name: "ArgumentParser", package: "swift-argument-parser", condition: .when(platforms: [.macOS])),
+                .product(name: "Dependencies", package: "swift-dependencies"),
+            ]
+        ),
+        .executableTarget(name: "stagehand", dependencies: ["StagehandCLI"]),
         .testTarget(
             name: "StagehandCoreTests",
             dependencies: [
