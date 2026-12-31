@@ -2,6 +2,16 @@
 
 This makes a project with two slides and exports it.
 
+## 0. Install it
+
+In Stagehand, choose **Stagehand › Install Command Line Tool…**. It adds a small script, `~/.local/bin/stagehand`, that runs the app's own command. If your shell can't find it, add `~/.local/bin` to your `PATH`.
+
+Without installing, the app's executable is the same command:
+
+```sh
+/Applications/Stagehand.app/Contents/MacOS/Stagehand --stagehand-cli docs
+```
+
 ## 1. Check that it works
 
 ```sh

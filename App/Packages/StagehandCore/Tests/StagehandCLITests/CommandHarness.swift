@@ -53,6 +53,10 @@ final class CommandHarness {
     /// Answers the tools commands launch, like `xcodebuild`.
     var processes = FakeProcessRunner()
     var downloads = FakeBezelDownloads()
+    var keychain = InMemoryKeychain()
+    
+    /// App Store Connect. Without one, reaching it stops the test.
+    var appStoreConnect: (any AppStoreConnectProvider)?
     
     init(files: any FileManagerProvider = InMemoryFileManager()) {
         self.files = files
@@ -78,6 +82,11 @@ final class CommandHarness {
             $0.liveEditing = live
             $0.processRunner = processes
             $0.bezelDownloads = downloads
+            $0.keychain = keychain
+            
+            if let appStoreConnect {
+                $0.appStoreConnect = AppStoreConnectFactory { _ in appStoreConnect }
+            }
             $0.ubiquity = FixedUbiquity(url: URL(filePath: "/library", directoryHint: .isDirectory))
         } operation: {
             // The runner takes its process runner and file system from the dependencies where it's made.

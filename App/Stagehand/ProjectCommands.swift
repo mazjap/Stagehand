@@ -24,6 +24,12 @@ struct ProjectCommands: Commands {
     
     var body: some Commands {
         #if os(macOS)
+        CommandGroup(after: .appSettings) {
+            Button("Install Command Line Tool…") {
+                CommandLineToolAlerts.install()
+            }
+        }
+        
         // NOTE: - New Project has to say it's a new project: `makeDocument` can't tell it from an opened file.
         CommandGroup(replacing: .newItem) {
             Button("New Project…") {

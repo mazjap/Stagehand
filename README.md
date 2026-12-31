@@ -115,7 +115,7 @@ Set the source language and the listing languages in the **Project** inspector. 
 
 ## The `stagehand` command
 
-Everything above except uploading also works from a terminal, for scripts and coding agents. It edits the same projects:
+Everything above except uploading also works from a terminal, for scripts and coding agents (`stagehand upload plan` shows what an upload would change). Steps that are a person's, like agreeing to the license on Apple's bezels, stop and say so. It edits the same projects:
 
 ```sh
 stagehand project new Shots.stagehand --device iphone --device ipad
@@ -127,7 +127,7 @@ stagehand export -o Export
 
 Every command takes `--help` and `--json`. `stagehand docs` has the guides, which are also in [`docs/cli`](App/Packages/StagehandCore/Sources/StagehandCLI/Documentation/). Agents should start with `stagehand docs agent`.
 
-For now, run it from the source: `swift run --package-path App/Packages/StagehandCore stagehand docs`.
+Install it with **Stagehand › Install Command Line Tool…**, which adds a small script at `~/.local/bin/stagehand` (add that folder to your `PATH` if your shell can't find it). To run it from the source instead: `swift run --package-path App/Packages/StagehandCore stagehand docs`. That build can't reach iCloud, so it has a library of its own.
 
 A project can stay open in the app: the command's changes show up there right away, and each command is one undo step (⌘Z).
 

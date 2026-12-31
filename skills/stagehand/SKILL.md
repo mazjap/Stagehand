@@ -138,9 +138,9 @@ xcrun xcresulttool export attachments --path /tmp/shots.xcresult --output-path /
 
 ## The `stagehand` command
 
-It makes and edits projects, imports screenshots, draws previews and exports, without the app's windows. Start with `stagehand docs agent`, which is one page. In this repository, run it with `swift run --package-path App/Packages/StagehandCore stagehand docs agent`. Every command takes `--json`, and its exit status says what kind of problem there was. Check layouts with `stagehand slide show <slide> --resolved --json` (frames, line counts and overlaps) and by looking at `stagehand render sheet`.
+It does what the app does, without its windows: makes and edits projects, links an app and runs its captures, draws previews, and exports. [references/cli.md](references/cli.md) has the workflow, and `stagehand docs agent` prints the same model from the command itself.
 
-The project can be open in the app: changes appear there as one undo step per command, and the app saves them.
+Find it in this order: `stagehand` on the `PATH` (installed from **Stagehand › Install Command Line Tool…**), `/Applications/Stagehand.app/Contents/MacOS/Stagehand --stagehand-cli`, or in this repository, `swift run --package-path App/Packages/StagehandCore stagehand` (which can't reach the iCloud library).
 
 ## The documents, if you have to read one
 

@@ -4,6 +4,20 @@
 
 Pass `-p <path>`, set `STAGEHAND_PROJECT`, or run the command in the project's folder.
 
+## "command not found: stagehand"
+
+Install it from **Stagehand › Install Command Line Tool…**, and add `~/.local/bin` to your `PATH`. For zsh, put this in `~/.zshrc`:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+For fish, run `fish_add_path ~/.local/bin` once. If the app has moved since, install it again.
+
+## The upload plan replaces screenshots that didn't change
+
+A glow is drawn on the graphics processor, which can round a few pixels differently each time. App Store Connect's copy then has another checksum, so the plan lists it as new. It's safe, just not needed.
+
 ## The command and the app show different libraries
 
 `stagehand doctor` prints the library it's using. A command built from the source with `swift run` has no iCloud access, so it uses a local library. Use the command that comes with the app, or pass `--library <folder>`.

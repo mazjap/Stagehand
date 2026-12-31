@@ -160,6 +160,7 @@ struct StagehandCommand: ParsableCommand {
             BatchCommand.self,
             RenderCommand.self,
             ExportCommand.self,
+            UploadCommand.self,
             DocsCommand.self,
             DoctorCommand.self,
         ]

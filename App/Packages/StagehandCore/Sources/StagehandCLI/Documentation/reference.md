@@ -1906,6 +1906,29 @@ stagehand export -p Shots.stagehand -o Export
 stagehand export -p Shots.stagehand -o Export --device iphone --locale en-US --slide 1
 ```
 
+## upload
+
+See what an upload to App Store Connect would change. Uploading itself happens in the app.
+
+### upload plan
+
+Compare a fresh export with App Store Connect, changing nothing there.
+
+```
+stagehand upload plan [options]
+```
+
+It uses the API key from the app's Settings and the project's bundle identifier (`project set --bundle-id`). To upload, a person uses File › Upload to App Store Connect… in the app.
+
+- `--keep-order`: Plan for keeping App Store Connect's order, with new screenshots at the end.
+
+Examples:
+
+```sh
+stagehand upload plan -p Shots.stagehand
+stagehand upload plan --keep-order --json -p Shots.stagehand
+```
+
 ## docs
 
 Read the guides. Agents: start with `stagehand docs agent`.

@@ -15,6 +15,9 @@ public protocol FileManagerProvider: Sendable {
     func copyItem(at source: URL, to destination: URL) throws
     func removeItem(at url: URL) throws
     
+    /// Lets everyone run a script.
+    func makeExecutable(_ url: URL) throws
+    
     /// Replaces an item (or creates it) with another in one step, so nothing ever sees it half written, after
     /// `validate` passes. Other apps with the item open are told about it.
     func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws
@@ -28,6 +31,8 @@ public protocol FileManagerProvider: Sendable {
 
 extension FileManagerProvider {
     public func startDownloading(_ urls: [URL]) {}
+    
+    public func makeExecutable(_ url: URL) throws {}
     
     public func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws {
         try validate()
@@ -85,6 +90,10 @@ public struct LiveFileManager: FileManagerProvider {
     
     public func removeItem(at url: URL) throws {
         try manager.removeItem(at: url)
+    }
+    
+    public func makeExecutable(_ url: URL) throws {
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path(percentEncoded: false))
     }
     
     public func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws {

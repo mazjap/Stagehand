@@ -108,75 +108,80 @@ public final class UploadCoordinator {
         phase = .planning
         
         do {
-            guard let data = try keychain.read(account: AppStoreConnectCredentials.keychainAccount) else {
-                throw AppStoreConnectError.missingCredentials
-            }
-            
-            let credentials = try JSONDecoder().decode(AppStoreConnectCredentials.self, from: data)
-            let provider = factory.make(credentials)
-            self.provider = provider
-            let snapshot = project.project
-            
-            guard let bundleID = snapshot.bundleID else {
-                throw AppStoreConnectError.notFound("The project's bundle identifier (set it in the Set inspector)")
-            }
-            
-            let appID = try await provider.appID(bundleID: bundleID)
-            var plans: [UploadSetPlan] = []
-            
-            for set in snapshot.sets {
-                // A Mac target uploads to the macOS version; everything else (Apple Watch included) to iOS's.
-                let byPlatform = Dictionary(grouping: set.resolvedTargets()) { $0.deviceClass == .mac ? "MAC_OS" : "IOS" }
-                
-                for (platform, targets) in byPlatform.sorted(by: { $0.key < $1.key }) {
-                    let localizations: [String: ASCLocalization]
-                    
-                    if let pageID = set.customProductPageID, !pageID.isEmpty {
-                        localizations = try await provider.customProductPageLocalizations(pageID: pageID).mapValues { ASCLocalization(id: $0, kind: .customProductPage) }
-                    } else {
-                        let versionID = try await provider.editableVersionID(appID: appID, platform: platform)
-                        localizations = try await provider.localizations(versionID: versionID).mapValues { ASCLocalization(id: $0, kind: .version) }
-                    }
-                    
-                    for locale in snapshot.listingLocales {
-                        let localization = localizations[locale]
-                        var sets: [String: String] = [:]
-                        
-                        if let localization {
-                            sets = try await provider.screenshotSets(localization: localization)
-                        }
-                        
-                        for target in targets {
-                            let setID = sets[target.displayType]
-                            var existing: [ASCScreenshot] = []
-                            
-                            if let setID {
-                                existing = try await provider.screenshots(setID: setID)
-                            }
-                            
-                            let desired = try snapshot.slides(in: set, on: target.deviceClass).enumerated().map { index, slide in
-                                try render(set: set, slide: slide, target: target, locale: locale, number: index + 1)
-                            }
-                            
-                            plans.append(UploadPlanner.plan(
-                                locale: locale,
-                                target: target,
-                                localization: localization,
-                                customProductPageID: set.customProductPageID,
-                                setID: setID,
-                                desired: desired,
-                                existing: existing,
-                                keepsOrder: keepsOrder
-                            ))
-                        }
-                    }
-                }
-            }
-            
-            phase = .planned(plans)
+            phase = .planned(try await makePlans())
         } catch {
             phase = .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
+    }
+    
+    /// Compares a fresh export with App Store Connect. It only reads.
+    public func makePlans() async throws -> [UploadSetPlan] {
+        guard let data = try keychain.read(account: AppStoreConnectCredentials.keychainAccount) else {
+            throw AppStoreConnectError.missingCredentials
+        }
+        
+        let credentials = try JSONDecoder().decode(AppStoreConnectCredentials.self, from: data)
+        let provider = factory.make(credentials)
+        self.provider = provider
+        let snapshot = project.project
+        
+        guard let bundleID = snapshot.bundleID else {
+            throw AppStoreConnectError.notFound("The project's bundle identifier (set it in the Set inspector)")
+        }
+        
+        let appID = try await provider.appID(bundleID: bundleID)
+        var plans: [UploadSetPlan] = []
+        
+        for set in snapshot.sets {
+            // A Mac target uploads to the macOS version; everything else (Apple Watch included) to iOS's.
+            let byPlatform = Dictionary(grouping: set.resolvedTargets()) { $0.deviceClass == .mac ? "MAC_OS" : "IOS" }
+            
+            for (platform, targets) in byPlatform.sorted(by: { $0.key < $1.key }) {
+                let localizations: [String: ASCLocalization]
+                
+                if let pageID = set.customProductPageID, !pageID.isEmpty {
+                    localizations = try await provider.customProductPageLocalizations(pageID: pageID).mapValues { ASCLocalization(id: $0, kind: .customProductPage) }
+                } else {
+                    let versionID = try await provider.editableVersionID(appID: appID, platform: platform)
+                    localizations = try await provider.localizations(versionID: versionID).mapValues { ASCLocalization(id: $0, kind: .version) }
+                }
+                
+                for locale in snapshot.listingLocales {
+                    let localization = localizations[locale]
+                    var sets: [String: String] = [:]
+                    
+                    if let localization {
+                        sets = try await provider.screenshotSets(localization: localization)
+                    }
+                    
+                    for target in targets {
+                        let setID = sets[target.displayType]
+                        var existing: [ASCScreenshot] = []
+                        
+                        if let setID {
+                            existing = try await provider.screenshots(setID: setID)
+                        }
+                        
+                        let desired = try snapshot.slides(in: set, on: target.deviceClass).enumerated().map { index, slide in
+                            try render(set: set, slide: slide, target: target, locale: locale, number: index + 1)
+                        }
+                        
+                        plans.append(UploadPlanner.plan(
+                            locale: locale,
+                            target: target,
+                            localization: localization,
+                            customProductPageID: set.customProductPageID,
+                            setID: setID,
+                            desired: desired,
+                            existing: existing,
+                            keepsOrder: keepsOrder
+                        ))
+                    }
+                }
+            }
+        }
+        
+        return plans
     }
     
     private func render(set: ShotSet, slide: Slide, target: DeviceTarget, locale: LocaleID, number: Int) throws -> DesiredScreenshot {

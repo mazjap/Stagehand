@@ -242,6 +242,8 @@ PLAN.md's Launching and new projects, Templates, Devices, and Bezels from Apple 
 
 - [ ] **12.1 Scrolling the slide overview only works sometimes:** on the contact sheet, the scroll wheel (vertical) and Shift-scroll wheel (horizontal) only work intermittently. The cause isn't known yet.
   - Done when both scroll reliably with a mouse wheel, with a regression test for the cause.
+- [ ] **12.2 An upload replaces screenshots that didn't change:** plans compare MD5 checksums, but a glow's blur is drawn on the GPU and rounds differently between runs (up to 2 levels in 255), so an unchanged slide with a glow gets uploaded again. Either draw the glow the same way every time, or remember what was uploaded.
+  - Done when exporting the same project twice gives the same files, or a plan for an unchanged project has no uploads.
 
 ## 13. The `stagehand` command
 
@@ -253,7 +255,7 @@ Everything the app does, for agents and scripts, in the app's own executable. Up
 - [x] **13.3 Editing:** devices, sizes, locales, slides, pages, templates, styles, strings, and `batch`.
 - [x] **13.4 Live editing:** edits to a project open in the app go through the app, as one undo step each.
 - [x] **13.5 Library and captures:** template sets, bezels, linking (after 10.1) and capture runs.
-- [ ] **13.6 Upload plan, Install Command Line Tool…, and the final documentation pass.**
+- [x] **13.6 Upload plan, Install Command Line Tool…, and the final documentation pass.**
 
 ## Every September
 

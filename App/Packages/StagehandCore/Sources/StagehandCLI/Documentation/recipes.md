@@ -144,6 +144,15 @@ stagehand page remove-slide Hikers "Read the Land"
 stagehand render sheet -o hikers.png --page Hikers
 ```
 
+## See what an upload would change
+
+```sh
+stagehand project set --bundle-id com.example.MyApp
+stagehand upload plan
+```
+
+It compares a fresh export with App Store Connect and changes nothing. A person uploads, in the app: **File › Upload to App Store Connect…**. The API key goes in the app's Settings.
+
 ## Use one look in several apps
 
 ```sh
