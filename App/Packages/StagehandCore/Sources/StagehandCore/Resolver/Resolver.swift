@@ -348,7 +348,8 @@ public enum Resolver {
             lineSpacing: lineSpacing,
             alignment: placement.alignment,
             verticalAlignment: placement.verticalAlignment,
-            frame: placement.frame(in: canvas, height: height)
+            frame: placement.frame(in: canvas, height: height),
+            lineCount: request.lineCounts[element] ?? 1
         )
     }
     

@@ -136,6 +136,12 @@ xcrun xcresulttool export attachments --path /tmp/shots.xcresult --output-path /
 - **Other ways in:** drop images on a slide's cell or the canvas, or Capture › Import Screenshots Folder… (keys from file names).
 - **A build that fails** on a package macro or plugin that "must be enabled before it can be used" needs the user to build the app once in Xcode and choose Trust & Enable. Stagehand doesn't skip that check.
 
+## The `stagehand` command
+
+It makes and edits projects, imports screenshots, draws previews and exports, without the app's windows. Start with `stagehand docs agent`, which is one page. In this repository, run it with `swift run --package-path App/Packages/StagehandCore stagehand docs agent`. Every command takes `--json`, and its exit status says what kind of problem there was. Check layouts with `stagehand slide show <slide> --resolved --json` (frames, line counts and overlaps) and by looking at `stagehand render sheet`.
+
+Close the project in the app before changing it with the command.
+
 ## The documents, if you have to read one
 
-A project is a `.stagehand` package: `project.json` (format 3: the template set with its templates, devices, slides keyed by UUID, the slide order, product pages, and the app link), `captures/` (`index.json` and the PNGs), `fonts/`, `assets/`, and `bezels/` (the bezels the project uses). A template set is a `.stagehandstyle` package with `style.json`. Prefer changing them through the app, which migrates older formats and registers undo; never rename a key, and never commit Apple's bezel images anywhere.
+A project is a `.stagehand` package: `project.json` (format 3: the template set with its templates, devices, slides keyed by UUID, the slide order, product pages, and the app link), `captures/` (`index.json` and the PNGs), `fonts/`, `assets/`, and `bezels/` (the bezels the project uses). A template set is a `.stagehandstyle` package with `style.json`. Change them only through the app or the `stagehand` command, which migrate older formats and check what they write; never rename a key, and never commit Apple's bezel images anywhere.

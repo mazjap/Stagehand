@@ -1,0 +1,40 @@
+# Troubleshooting
+
+## "No project was given, and there's none in this folder"
+
+Pass `-p <path>`, set `STAGEHAND_PROJECT`, or run the command in the project's folder.
+
+## The command and the app show different libraries
+
+`stagehand doctor` prints the library it's using. A command built from the source with `swift run` has no iCloud access, so it uses a local library. Use the command that comes with the app, or pass `--library <folder>`.
+
+## The first command is slow
+
+iCloud may have moved the library's files off this Mac, and they're downloaded when they're needed.
+
+## Devices are drawn as plain frames
+
+The library has no bezel for that device. `stagehand doctor` lists which ones are missing.
+
+## A slide shows a gray placeholder
+
+There's no capture with its key for that device. Compare the two:
+
+```sh
+stagehand slide show 1
+stagehand capture list
+```
+
+Then import one, or point the slide at another key with `slide capture-key`.
+
+## An imported screenshot is refused
+
+Its size isn't one of the device sizes in `stagehand target list`. Use the full-size screenshot, with no scaling or cropping.
+
+## Text is in the wrong font
+
+Drawing never fails for a missing font; it uses another. Set it again with `stagehand style text --font`, which checks that the font exists.
+
+## A device didn't change when the others did
+
+It has its own value, and the command warned about it. Change it with `--device`, or go back to the shared value with `--revert --device <device>`.

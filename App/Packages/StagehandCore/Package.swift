@@ -35,7 +35,8 @@ let package = Package(
                 .product(name: "StagehandModel", package: "Stagehand"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser", condition: .when(platforms: [.macOS])),
                 .product(name: "Dependencies", package: "swift-dependencies"),
-            ]
+            ],
+            resources: [.copy("Documentation")]
         ),
         .executableTarget(name: "stagehand", dependencies: ["StagehandCLI"]),
         .testTarget(
@@ -48,6 +49,16 @@ let package = Package(
             ],
             exclude: ["__Snapshots__"],
             resources: [.copy("Resources")]
+        ),
+        .testTarget(
+            name: "StagehandCLITests",
+            dependencies: [
+                "StagehandCLI",
+                "StagehandCore",
+                .product(name: "StagehandModel", package: "Stagehand"),
+                .product(name: "ArgumentParser", package: "swift-argument-parser", condition: .when(platforms: [.macOS])),
+                .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
+            ]
         ),
     ],
     swiftLanguageModes: [.v6]

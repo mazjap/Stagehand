@@ -1029,7 +1029,8 @@ public final class ProjectCoordinator {
         return StyleLibrary(libraryURL: await ubiquity.libraryURL(), fileManager: fileManager)
     }
     
-    private func saveStyleToLibrary(asNewVersion: Bool) async {
+    /// Saves the template set to the library. The intent of the same name starts this without waiting for it.
+    public func saveStyleToLibrary(asNewVersion: Bool) async {
         let library = await styleLibrary()
         var style = project.style
         style.name = document.kind == .style ? project.name : style.name
@@ -1050,7 +1051,8 @@ public final class ProjectCoordinator {
         }
     }
     
-    private func checkForBaseUpdate() async {
+    /// Looks for a newer version of the library template set this project started from (``baseUpdate``).
+    public func checkForBaseUpdate() async {
         guard let base = project.basedOn else {
             baseUpdate = nil
             return
@@ -1061,7 +1063,8 @@ public final class ProjectCoordinator {
         baseUpdate = current.flatMap { $0.version > base.version ? $0 : nil }
     }
     
-    private func prepareMerge() async {
+    /// Merges the library's newer version in, or leaves ``pendingMerge`` waiting when there are conflicts to pick.
+    public func prepareMerge() async {
         guard let base = project.basedOn, let update = baseUpdate else {
             return
         }

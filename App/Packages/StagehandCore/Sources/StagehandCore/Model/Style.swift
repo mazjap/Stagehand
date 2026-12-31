@@ -189,7 +189,7 @@ public struct TextStyle: Codable, Hashable, Sendable {
     /// Extra space between letters, in fractions of the font size (em).
     public var tracking: Varying<Double>
     
-    /// Line height, as a multiple of the font's own (1 is the font's default).
+    /// Extra space between lines, in fractions of the font size (0 is the font's own line height).
     public var lineSpacing: Varying<Double>
     
     public init(

@@ -15,6 +15,10 @@ public protocol FileManagerProvider: Sendable {
     func copyItem(at source: URL, to destination: URL) throws
     func removeItem(at url: URL) throws
     
+    /// Replaces an item (or creates it) with another in one step, so nothing ever sees it half written, after
+    /// `validate` passes. Other apps with the item open are told about it.
+    func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws
+    
     /// Starts downloading any of these files that iCloud has removed from this Mac, without waiting for them.
     ///
     /// Reading such a file waits for its download, so reading many one by one takes minutes. Asking for all of them
@@ -24,6 +28,17 @@ public protocol FileManagerProvider: Sendable {
 
 extension FileManagerProvider {
     public func startDownloading(_ urls: [URL]) {}
+    
+    public func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws {
+        try validate()
+        
+        if fileExists(at: url) {
+            try removeItem(at: url)
+        }
+        
+        try copyItem(at: replacement, to: url)
+        try removeItem(at: replacement)
+    }
 }
 
 public struct LiveFileManager: FileManagerProvider {
@@ -70,6 +85,29 @@ public struct LiveFileManager: FileManagerProvider {
     
     public func removeItem(at url: URL) throws {
         try manager.removeItem(at: url)
+    }
+    
+    public func replaceItem(at url: URL, with replacement: URL, validating validate: () throws -> Void) throws {
+        var coordinationError: NSError?
+        var result: Result<Void, any Error> = .success(())
+        
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { url in
+            result = Result {
+                try validate()
+                
+                if fileExists(at: url) {
+                    _ = try manager.replaceItemAt(url, withItemAt: replacement)
+                } else {
+                    try manager.moveItem(at: replacement, to: url)
+                }
+            }
+        }
+        
+        if let coordinationError {
+            throw coordinationError
+        }
+        
+        try result.get()
     }
     
     public func startDownloading(_ urls: [URL]) {
@@ -142,7 +180,15 @@ public final class InMemoryFileManager: FileManagerProvider, @unchecked Sendable
     }
     
     public func copyItem(at source: URL, to destination: URL) throws {
-        try write(try read(source), to: destination)
+        guard isDirectory(at: source) else {
+            return try write(try read(source), to: destination)
+        }
+        
+        try createDirectory(at: destination)
+        
+        for child in try contentsOfDirectory(at: source) {
+            try copyItem(at: child, to: destination.appending(path: child.lastPathComponent))
+        }
     }
     
     public func removeItem(at url: URL) throws {

@@ -113,6 +113,22 @@ Set the source language and the listing languages in the **Project** inspector. 
 | Issues / Search Preview | ⇧⌘I / ⇧⌘P |
 | Library / Welcome to Stagehand | ⇧⌘L / ⇧⌘1 |
 
+## The `stagehand` command
+
+Everything above except running captures and uploading also works from a terminal, for scripts and coding agents. It edits the same projects:
+
+```sh
+stagehand project new Shots.stagehand --device iphone --device ipad
+stagehand slide add --title "Read the Land" --primary "Read the land"
+stagehand capture import Screenshots/
+stagehand render sheet -o sheet.png
+stagehand export -o Export
+```
+
+Every command takes `--help` and `--json`. `stagehand docs` has the guides, which are also in [`docs/cli`](App/Packages/StagehandCore/Sources/StagehandCLI/Documentation/). Agents should start with `stagehand docs agent`.
+
+For now, run it from the source: `swift run --package-path App/Packages/StagehandCore stagehand docs`. Close a project in the app before changing it with the command.
+
 ## The capture kit
 
 The kit has three products:

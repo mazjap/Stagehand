@@ -238,6 +238,9 @@ public struct ResolvedText: Hashable, Sendable {
     
     /// As tall as the lines the text wraps to (``ResolveRequest/lineCounts``).
     public var frame: CGRect
+    
+    /// How many lines the text wraps to.
+    public var lineCount: Int
 }
 
 /// Something a cell is flagged for.

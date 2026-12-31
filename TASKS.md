@@ -249,8 +249,8 @@ Everything the app does, for agents and scripts, in the app's own executable. Up
 
 - [x] **13.1 The command in the app's binary:** `--stagehand-cli` runs it before SwiftUI starts, with the app's iCloud library, resources and renderer.
   - Found that a library whose files iCloud had removed from the Mac loaded them one at a time (minutes for a hundred bezels). Both libraries now ask for all their metadata first, with regression tests.
-- [ ] **13.2 Foundation:** sessions, safe saving, name lookup, JSON output, exit codes, and `project`, `render`, `export`, `docs` and `doctor`.
-- [ ] **13.3 Editing:** devices, sizes, locales, slides, pages, templates, styles, strings, and `batch`.
+- [x] **13.2 Foundation:** sessions, safe saving, name lookup, JSON output, exit codes, and `project`, `render`, `export`, `docs` and `doctor`.
+- [x] **13.3 Editing:** devices, sizes, locales, slides, pages, templates, styles, strings, and `batch`.
 - [ ] **13.4 Live editing:** edits to a project open in the app go through the app, as one undo step each.
 - [ ] **13.5 Library and captures:** template sets, bezels, linking (after 10.1) and capture runs.
 - [ ] **13.6 Upload plan, Install Command Line Tool…, and the final documentation pass.**
